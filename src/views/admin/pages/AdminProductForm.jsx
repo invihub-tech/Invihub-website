@@ -1,10 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { Trash2, ChevronDown, Check, X, Disc, Plus, Layers, AlertCircle, Truck, Box } from 'lucide-react'
+import {
+  Trash2,
+  ChevronDown,
+  ArrowUp,
+  ArrowDown,
+  Check,
+  X,
+  Disc,
+  Plus,
+  Layers,
+  AlertCircle,
+  Truck,
+  Box,
+  ListChecks,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react'
 import { api, inr } from '../../../models/api'
 import { adminBase } from '../../../config/adminPath'
 import { PAYMENT_METHODS } from '../../../config/paymentMethods'
 import { TRUST_BADGES } from '../../../config/trustBadges'
+import {
+  buildAdminSpecificationGroups,
+  flattenSpecificationGroups,
+  MULTILINE_SPEC_FIELDS,
+} from '../../../config/productSpecifications'
 
 const empty = {
   name: '',
@@ -53,6 +74,27 @@ export default function AdminProductForm() {
   const [filamentVariations, setFilamentVariations] = useState([])
   const [selectedFilamentToAdd, setSelectedFilamentToAdd] = useState('')
 
+  // Grouped Specifications (8 standard segments + custom segments/fields)
+  const [specGroups, setSpecGroups] = useState(() => buildAdminSpecificationGroups([]))
+  const [expandedSpecGroups, setExpandedSpecGroups] = useState(() => new Set(['product-details']))
+
+  const toggleSpecGroup = (groupId) => {
+    setExpandedSpecGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(groupId)) next.delete(groupId)
+      else next.add(groupId)
+      return next
+    })
+  }
+
+  const expandAllSpecGroups = () => {
+    setExpandedSpecGroups(new Set(specGroups.map((g) => g.id)))
+  }
+
+  const collapseAllSpecGroups = () => {
+    setExpandedSpecGroups(new Set())
+  }
+
   useEffect(() => {
     const handleOutside = (e) => {
       if (catDropdownRef.current && !catDropdownRef.current.contains(e.target)) {
@@ -94,9 +136,132 @@ export default function AdminProductForm() {
           parts: Array.isArray(p.parts) ? p.parts : [],
           trustBadges: Array.isArray(p.trustBadges) ? p.trustBadges : [],
         })
+        const merged = buildAdminSpecificationGroups(p.specifications || [])
+        setSpecGroups(merged)
+        const filledIds = merged
+          .filter((g) => g.fields.some((f) => String(f.value || '').trim().length > 0))
+          .map((g) => g.id)
+        setExpandedSpecGroups(new Set(filledIds.length > 0 ? filledIds : [merged[0]?.id].filter(Boolean)))
       })
     }
   }, [id])
+
+  const updateSpecGroupTitle = (groupIndex, title) => {
+    setSpecGroups((prev) => prev.map((g, i) => (i === groupIndex ? { ...g, title } : g)))
+  }
+
+  const moveSpecGroup = (groupIndex, dir) => {
+    setSpecGroups((prev) => {
+      const target = groupIndex + dir
+      if (target < 0 || target >= prev.length) return prev
+      const next = [...prev]
+      const [item] = next.splice(groupIndex, 1)
+      next.splice(target, 0, item)
+      return next
+    })
+  }
+
+  const removeSpecGroup = (groupIndex) => {
+    setSpecGroups((prev) => prev.filter((_, i) => i !== groupIndex))
+  }
+
+  const addCustomSpecGroup = () => {
+    const newId = `grp-custom-${Date.now().toString(36)}`
+    setSpecGroups((prev) => [
+      ...prev,
+      {
+        id: newId,
+        title: 'Custom Section',
+        isStandard: false,
+        fields: [{ id: `fld-${Date.now().toString(36)}`, name: '', value: '', isCustom: true }],
+      },
+    ])
+    setExpandedSpecGroups((prev) => new Set([...prev, newId]))
+  }
+
+  const restoreStandardSpecGroups = () => {
+    const currentFlat = flattenSpecificationGroups(specGroups)
+    const merged = buildAdminSpecificationGroups(currentFlat)
+    setSpecGroups(merged)
+  }
+
+  const updateSpecField = (groupIndex, fieldIndex, key, val) => {
+    setSpecGroups((prev) =>
+      prev.map((g, gi) =>
+        gi === groupIndex
+          ? {
+            ...g,
+            fields: g.fields.map((f, fi) => (fi === fieldIndex ? { ...f, [key]: val } : f)),
+          }
+          : g
+      )
+    )
+  }
+
+  const addSpecField = (groupIndex) => {
+    setSpecGroups((prev) =>
+      prev.map((g, gi) =>
+        gi === groupIndex
+          ? {
+            ...g,
+            fields: [
+              ...g.fields,
+              { id: `fld-${Date.now().toString(36)}-${g.fields.length}`, name: '', value: '', isCustom: true },
+            ],
+          }
+          : g
+      )
+    )
+  }
+
+  const removeSpecField = (groupIndex, fieldIndex) => {
+    setSpecGroups((prev) =>
+      prev.map((g, gi) =>
+        gi === groupIndex
+          ? { ...g, fields: g.fields.filter((_, fi) => fi !== fieldIndex) }
+          : g
+      )
+    )
+  }
+
+  const moveSpecField = (groupIndex, fieldIndex, dir) => {
+    setSpecGroups((prev) =>
+      prev.map((g, gi) => {
+        if (gi !== groupIndex) return g
+        const target = fieldIndex + dir
+        if (target < 0 || target >= g.fields.length) return g
+        const nextFields = [...g.fields]
+        const [item] = nextFields.splice(fieldIndex, 1)
+        nextFields.splice(target, 0, item)
+        return { ...g, fields: nextFields }
+      })
+    )
+  }
+
+  const autoFillBasicProductDetails = (groupIndex) => {
+    const selectedCatNames = (form.categoryIds?.length ? form.categoryIds : form.categoryId ? [form.categoryId] : [])
+      .map((cid) => cats.find((c) => c.id === cid)?.name)
+      .filter(Boolean)
+      .join(', ')
+
+    setSpecGroups((prev) =>
+      prev.map((g, gi) => {
+        if (gi !== groupIndex) return g
+        return {
+          ...g,
+          fields: g.fields.map((f) => {
+            if (String(f.value || '').trim()) return f
+            const lower = f.name.toLowerCase()
+            if (lower === 'product name' && form.name) return { ...f, value: form.name }
+            if (lower === 'brand' && form.brand) return { ...f, value: form.brand }
+            if (lower === 'product category' && selectedCatNames) return { ...f, value: selectedCatNames }
+            if (lower === 'country of origin') return { ...f, value: 'India' }
+            return f
+          }),
+        }
+      })
+    )
+  }
 
   const addFilamentVariation = () => {
     if (!selectedFilamentToAdd) return
@@ -156,7 +321,7 @@ export default function AdminProductForm() {
         categoryIds: catIds,
         slug: form.slug || form.name.toLowerCase().replace(/\s+/g, '-'),
         features: (form.features || []).filter(Boolean),
-        specifications: (form.specifications || []).filter((s) => s.name && s.value),
+        specifications: flattenSpecificationGroups(specGroups),
         trustBadges: Array.isArray(form.trustBadges) ? form.trustBadges : [],
         parts: (form.parts || [])
           .filter((p) => p && p.name && p.name.trim())
@@ -187,9 +352,16 @@ export default function AdminProductForm() {
       <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
         <div className="space-y-4">
           {['name', 'sku', 'shortDescription'].map((k) => (
-            <label key={k} className="block text-xs uppercase text-white/40">
+            <label key={k} htmlFor={`product-${k}`} className="block text-xs uppercase text-white/40">
               {k === 'name' ? 'Product Name' : k === 'sku' ? 'SKU' : 'Short Description'}
-              <input className="field-input mt-2" value={form[k] || ''} onChange={(e) => set(k, e.target.value)} required />
+              <input
+                id={`product-${k}`}
+                name={k}
+                className="field-input mt-2"
+                value={form[k] || ''}
+                onChange={(e) => set(k, e.target.value)}
+                required
+              />
             </label>
           ))}
           <div className="space-y-1.5" ref={catDropdownRef}>
@@ -327,9 +499,15 @@ export default function AdminProductForm() {
               <p className="text-[11px] text-amber-400/80">Please select at least one category.</p>
             )}
           </div>
-          <label className="block text-xs uppercase text-white/40">
+          <label htmlFor="product-description" className="block text-xs uppercase text-white/40">
             Description
-            <textarea className="field-input mt-2 h-32 py-3" value={form.description} onChange={(e) => set('description', e.target.value)} />
+            <textarea
+              id="product-description"
+              name="description"
+              className="field-input mt-2 h-32 py-3"
+              value={form.description}
+              onChange={(e) => set('description', e.target.value)}
+            />
           </label>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
@@ -338,9 +516,16 @@ export default function AdminProductForm() {
               ['discount', 'Discount %'],
               ['stock', 'Stock'],
             ].map(([k, label]) => (
-              <label key={k} className="block text-xs uppercase text-white/40">
+              <label key={k} htmlFor={`product-${k}`} className="block text-xs uppercase text-white/40">
                 {label}
-                <input type="number" className="field-input mt-2" value={form[k]} onChange={(e) => set(k, e.target.value)} />
+                <input
+                  id={`product-${k}`}
+                  name={k}
+                  type="number"
+                  className="field-input mt-2"
+                  value={form[k]}
+                  onChange={(e) => set(k, e.target.value)}
+                />
               </label>
             ))}
           </div>
@@ -359,11 +544,13 @@ export default function AdminProductForm() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[10px] uppercase text-white/50 mb-1">
+                <label htmlFor="product-deadWeightGrams" className="block text-[10px] uppercase text-white/50 mb-1">
                   Dead Weight (g)
                 </label>
                 <div className="relative">
                   <input
+                    id="product-deadWeightGrams"
+                    name="deadWeightGrams"
                     type="number"
                     min="0"
                     step="10"
@@ -377,11 +564,13 @@ export default function AdminProductForm() {
               </div>
 
               <div>
-                <label className="block text-[10px] uppercase text-white/50 mb-1">
+                <label htmlFor="product-lengthCm" className="block text-[10px] uppercase text-white/50 mb-1">
                   Length (cm)
                 </label>
                 <div className="relative">
                   <input
+                    id="product-lengthCm"
+                    name="lengthCm"
                     type="number"
                     min="0"
                     step="0.5"
@@ -395,11 +584,13 @@ export default function AdminProductForm() {
               </div>
 
               <div>
-                <label className="block text-[10px] uppercase text-white/50 mb-1">
+                <label htmlFor="product-widthCm" className="block text-[10px] uppercase text-white/50 mb-1">
                   Width (cm)
                 </label>
                 <div className="relative">
                   <input
+                    id="product-widthCm"
+                    name="widthCm"
                     type="number"
                     min="0"
                     step="0.5"
@@ -413,11 +604,13 @@ export default function AdminProductForm() {
               </div>
 
               <div>
-                <label className="block text-[10px] uppercase text-white/50 mb-1">
+                <label htmlFor="product-heightCm" className="block text-[10px] uppercase text-white/50 mb-1">
                   Height (cm)
                 </label>
                 <div className="relative">
                   <input
+                    id="product-heightCm"
+                    name="heightCm"
                     type="number"
                     min="0"
                     step="0.5"
@@ -445,9 +638,11 @@ export default function AdminProductForm() {
         </div>
         <div>
           <div className="text-xs uppercase text-white/40">Product Images</div>
-          <label className="mt-2 flex h-40 cursor-pointer items-center justify-center rounded-md border border-dashed border-[#c5a059]/50 text-center text-sm text-white/45">
+          <label htmlFor="product-images-upload" className="mt-2 flex h-40 cursor-pointer items-center justify-center rounded-md border border-dashed border-[#c5a059]/50 text-center text-sm text-white/45">
             Upload images
             <input
+              id="product-images-upload"
+              name="images"
               type="file"
               multiple
               accept="image/png,image/jpeg,image/webp"
@@ -495,9 +690,15 @@ export default function AdminProductForm() {
           </div>
         </div>
       </div>
-      <label className="block text-xs uppercase text-white/40">
+      <label htmlFor="product-status" className="block text-xs uppercase text-white/40">
         Status
-        <select className="field-input mt-2 bg-black" value={form.status} onChange={(e) => set('status', e.target.value)}>
+        <select
+          id="product-status"
+          name="status"
+          className="field-input mt-2 bg-black"
+          value={form.status}
+          onChange={(e) => set('status', e.target.value)}
+        >
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
           <option value="ARCHIVED">Archived</option>
@@ -505,20 +706,36 @@ export default function AdminProductForm() {
       </label>
       <div className="flex flex-wrap gap-4 text-sm">
         {['isFeatured', 'isNew', 'isBestSeller'].map((k) => (
-          <label key={k} className="flex gap-2">
-            <input type="checkbox" checked={!!form[k]} onChange={(e) => set(k, e.target.checked)} /> {k}
+          <label key={k} htmlFor={`product-${k}`} className="flex gap-2">
+            <input
+              id={`product-${k}`}
+              name={k}
+              type="checkbox"
+              checked={!!form[k]}
+              onChange={(e) => set(k, e.target.checked)}
+            />{' '}
+            {k}
           </label>
         ))}
-        <label className="flex gap-2 text-[#c5a059]">
-          <input type="checkbox" checked={!!form.allowCustomization} onChange={(e) => set('allowCustomization', e.target.checked)} />
+        <label htmlFor="product-allowCustomization" className="flex gap-2 text-[#c5a059]">
+          <input
+            id="product-allowCustomization"
+            name="allowCustomization"
+            type="checkbox"
+            checked={!!form.allowCustomization}
+            onChange={(e) => set('allowCustomization', e.target.checked)}
+          />
           allowCustomization
         </label>
       </div>
       <fieldset className="mt-4 space-y-2">
         <legend className="text-xs uppercase text-white/40">Payments accepted</legend>
         {PAYMENT_METHODS.map((m) => (
-          <label key={m.id} className="flex items-center gap-2 text-sm text-white/80">
+          <label key={m.id} htmlFor={`product-payment-${m.id}`} className="flex items-center gap-2 text-sm text-white/80">
             <input
+              id={`product-payment-${m.id}`}
+              name="paymentMethods"
+              value={m.id}
               type="checkbox"
               checked={(form.paymentMethods || []).includes(m.id)}
               onChange={(e) => {
@@ -555,12 +772,16 @@ export default function AdminProductForm() {
             return (
               <label
                 key={badge.id}
+                htmlFor={`product-badge-${badge.id}`}
                 className={`flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer ${isChecked
                   ? 'bg-[#c5a059]/15 border-[#c5a059] text-white shadow-sm'
                   : 'bg-black/40 border-white/10 text-white/70 hover:border-white/20'
                   }`}
               >
                 <input
+                  id={`product-badge-${badge.id}`}
+                  name="trustBadges"
+                  value={badge.id}
                   type="checkbox"
                   checked={isChecked}
                   onChange={(e) => {
@@ -578,35 +799,232 @@ export default function AdminProductForm() {
           })}
         </div>
       </div>
-      <div>
-        <div className="text-xs uppercase text-white/40">Specifications</div>
-        {(form.specifications || []).map((s, i) => (
-          <div key={i} className="mt-2 grid grid-cols-2 gap-2">
-            <input
-              className="field-input"
-              placeholder="Name"
-              value={s.name}
-              onChange={(e) => {
-                const next = [...form.specifications]
-                next[i] = { ...s, name: e.target.value }
-                set('specifications', next)
-              }}
-            />
-            <input
-              className="field-input"
-              placeholder="Value"
-              value={s.value}
-              onChange={(e) => {
-                const next = [...form.specifications]
-                next[i] = { ...s, value: e.target.value }
-                set('specifications', next)
-              }}
-            />
+      {/* ── STRUCTURED PRODUCT SPECIFICATIONS (8 SEGMENTS + CUSTOM) ── */}
+      <div className="rounded-lg border border-white/10 bg-white/5 p-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="text-xs uppercase tracking-wider text-[#c5a059] font-bold flex items-center gap-2">
+              <ListChecks size={15} /> Product Specifications & Information Segments
+            </div>
+            <p className="text-[11px] text-white/50 mt-0.5">
+              Fill in applicable specification segments below. Empty fields and empty segments are automatically hidden on the storefront.
+            </p>
           </div>
-        ))}
-        <button type="button" className="mt-2 text-sm text-[#c5a059]" onClick={() => set('specifications', [...form.specifications, { name: '', value: '' }])}>
-          + Add Specification
-        </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={expandAllSpecGroups}
+              className="rounded border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] text-white/70 hover:text-white hover:border-white/30 transition-colors"
+            >
+              Expand All
+            </button>
+            <button
+              type="button"
+              onClick={collapseAllSpecGroups}
+              className="rounded border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] text-white/70 hover:text-white hover:border-white/30 transition-colors"
+            >
+              Collapse All
+            </button>
+            <button
+              type="button"
+              onClick={restoreStandardSpecGroups}
+              className="inline-flex items-center gap-1 rounded border border-[#c5a059]/30 bg-[#c5a059]/10 px-2.5 py-1 text-[11px] text-[#c5a059] hover:bg-[#c5a059]/20 transition-colors"
+              title="Ensure all 8 standard segments & fields are loaded without losing current entries"
+            >
+              <RotateCcw size={11} /> Load All 8 Segments
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {specGroups.map((group, gi) => {
+            const isExpanded = expandedSpecGroups.has(group.id)
+            const filledCount = (group.fields || []).filter((f) => String(f.name || '').trim() && String(f.value || '').trim()).length
+            const totalCount = (group.fields || []).length
+            const isProductDetails = group.title.toLowerCase() === 'product details'
+
+            return (
+              <div key={group.id} className="rounded-lg border border-white/10 bg-black/40 overflow-hidden">
+                {/* Segment Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-white/[0.03] border-b border-white/5">
+                  <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
+                    <button
+                      type="button"
+                      onClick={() => toggleSpecGroup(group.id)}
+                      className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white transition-colors"
+                      title={isExpanded ? 'Collapse segment' : 'Expand segment'}
+                    >
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform duration-200 ${isExpanded ? 'rotate-180 text-[#c5a059]' : ''}`}
+                      />
+                    </button>
+                    <span className="text-[11px] font-mono text-white/40 w-5">{gi + 1}.</span>
+                    <input
+                      id={`spec-group-title-${group.id}`}
+                      name={`specGroupTitle_${gi}`}
+                      type="text"
+                      value={group.title}
+                      onChange={(e) => updateSpecGroupTitle(gi, e.target.value)}
+                      placeholder="Segment / Group Title"
+                      aria-label={`Specification group ${gi + 1} title`}
+                      className="bg-transparent border border-transparent hover:border-white/15 focus:border-[#c5a059]/60 focus:bg-black/60 rounded px-2 py-1 text-xs font-bold uppercase tracking-wider text-white outline-none flex-1 max-w-sm"
+                    />
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-medium border ${filledCount > 0
+                        ? 'bg-[#c5a059]/15 border-[#c5a059]/30 text-[#c5a059]'
+                        : 'bg-white/5 border-white/10 text-white/40'
+                        }`}
+                    >
+                      {filledCount} / {totalCount} filled
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {isProductDetails && (
+                      <button
+                        type="button"
+                        onClick={() => autoFillBasicProductDetails(gi)}
+                        className="inline-flex items-center gap-1 rounded border border-[#c5a059]/30 bg-[#c5a059]/10 px-2 py-1 text-[10px] font-medium text-[#c5a059] hover:bg-[#c5a059]/20 transition-colors mr-1"
+                        title="Fill blank Name, Brand, Category & Origin from basic fields above"
+                      >
+                        <Sparkles size={11} /> Auto-Fill Basic
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={gi === 0}
+                      onClick={() => moveSpecGroup(gi, -1)}
+                      className="p-1 rounded border border-white/10 bg-white/5 text-white/60 hover:text-white disabled:opacity-30"
+                      title="Move segment up"
+                    >
+                      <ArrowUp size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={gi === specGroups.length - 1}
+                      onClick={() => moveSpecGroup(gi, 1)}
+                      className="p-1 rounded border border-white/10 bg-white/5 text-white/60 hover:text-white disabled:opacity-30"
+                      title="Move segment down"
+                    >
+                      <ArrowDown size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeSpecGroup(gi)}
+                      className="p-1 rounded border border-red-500/20 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                      title="Remove entire segment"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Segment Body / Fields */}
+                {isExpanded && (
+                  <div className="p-3.5 space-y-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {(group.fields || []).map((field, fi) => {
+                        const isMultiline = MULTILINE_SPEC_FIELDS.has(field.name)
+                        return (
+                          <div
+                            key={field.id || fi}
+                            className={`rounded-md border border-white/10 bg-black/50 p-2.5 space-y-1.5 ${isMultiline ? 'md:col-span-2' : ''}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <input
+                                id={`spec-field-name-${group.id}-${fi}`}
+                                name={`specFieldName_${gi}_${fi}`}
+                                type="text"
+                                value={field.name}
+                                onChange={(e) => updateSpecField(gi, fi, 'name', e.target.value)}
+                                placeholder="Field Name"
+                                aria-label={`Specification field name ${fi + 1}`}
+                                className="bg-transparent border border-transparent hover:border-white/15 focus:border-[#c5a059]/60 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/75 outline-none flex-1"
+                              />
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={fi === 0}
+                                  onClick={() => moveSpecField(gi, fi, -1)}
+                                  className="p-0.5 text-white/40 hover:text-white disabled:opacity-20"
+                                  title="Move row up"
+                                >
+                                  <ArrowUp size={11} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={fi === group.fields.length - 1}
+                                  onClick={() => moveSpecField(gi, fi, 1)}
+                                  className="p-0.5 text-white/40 hover:text-white disabled:opacity-20"
+                                  title="Move row down"
+                                >
+                                  <ArrowDown size={11} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeSpecField(gi, fi)}
+                                  className="p-0.5 text-red-400/60 hover:text-red-400"
+                                  title="Remove field"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </div>
+
+                            {isMultiline ? (
+                              <textarea
+                                id={`spec-field-value-${group.id}-${fi}`}
+                                name={`specFieldValue_${gi}_${fi}`}
+                                rows={2}
+                                value={field.value}
+                                onChange={(e) => updateSpecField(gi, fi, 'value', e.target.value)}
+                                placeholder={`Enter ${field.name || 'details'} (leave blank to hide)`}
+                                aria-label={field.name || `Specification value ${fi + 1}`}
+                                className="field-input !h-auto py-2 text-xs leading-relaxed"
+                              />
+                            ) : (
+                              <input
+                                id={`spec-field-value-${group.id}-${fi}`}
+                                name={`specFieldValue_${gi}_${fi}`}
+                                type="text"
+                                value={field.value}
+                                onChange={(e) => updateSpecField(gi, fi, 'value', e.target.value)}
+                                placeholder={`Enter ${field.name || 'value'} (optional)`}
+                                aria-label={field.name || `Specification value ${fi + 1}`}
+                                className="field-input !h-9 text-xs"
+                              />
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+
+                    <div className="pt-1 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => addSpecField(gi)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#c5a059] hover:underline"
+                      >
+                        <Plus size={13} /> Add Custom Row to {group.title || 'Segment'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={addCustomSpecGroup}
+            className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-[#c5a059]/40 bg-[#c5a059]/5 px-3 py-2 text-xs font-semibold text-[#c5a059] hover:bg-[#c5a059]/15 transition-colors"
+          >
+            <Plus size={14} /> Add New Specification Segment
+          </button>
+        </div>
       </div>
 
       <div className="rounded-lg border border-white/10 bg-white/5 p-4 space-y-3">
@@ -636,8 +1054,10 @@ export default function AdminProductForm() {
         {(form.parts || []).map((part, i) => (
           <div key={part.id || i} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-black/40 p-2.5 rounded border border-white/5">
             <div className="md:col-span-4">
-              <label className="block text-[10px] uppercase text-white/40 mb-1">Part / Component Name</label>
+              <label htmlFor={`product-part-name-${i}`} className="block text-[10px] uppercase text-white/40 mb-1">Part / Component Name</label>
               <input
+                id={`product-part-name-${i}`}
+                name={`partName_${i}`}
                 className="field-input text-xs"
                 placeholder="e.g. Main Body"
                 value={part.name || ''}
@@ -649,8 +1069,10 @@ export default function AdminProductForm() {
               />
             </div>
             <div className="md:col-span-7">
-              <label className="block text-[10px] uppercase text-white/40 mb-1">Allowed Colors (comma separated)</label>
+              <label htmlFor={`product-part-colors-${i}`} className="block text-[10px] uppercase text-white/40 mb-1">Allowed Colors (comma separated)</label>
               <input
+                id={`product-part-colors-${i}`}
+                name={`partAllowedColors_${i}`}
                 className="field-input text-xs"
                 placeholder="e.g. Black, White, Orange, Blue"
                 value={Array.isArray(part.allowedColors) ? part.allowedColors.join(', ') : (part.allowedColors || '')}
