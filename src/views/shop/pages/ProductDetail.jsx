@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { api, inr } from '../../../models/api'
 import { supabase } from '../../../lib/supabase'
+import { parseSpecificationGroups } from '../../../config/productSpecifications'
 import ProductCard from '../components/ProductCard'
 import { ApiStatusScreen } from '../../ui/ApiStatusScreen'
 import { useWishlist } from '../../../hooks/useWishlist'
@@ -257,6 +258,11 @@ export default function ProductDetail() {
     }
     return result
   }, [p?.trustBadges])
+
+  const specGroups = useMemo(
+    () => parseSpecificationGroups(p?.specifications || []),
+    [p?.specifications]
+  )
 
   if (pageStatus != null) return <ApiStatusScreen status={pageStatus} onRetry={load} />
   if (!data) {
@@ -529,6 +535,21 @@ export default function ProductDetail() {
             <p className="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">
               {p.shortDescription}
             </p>
+            {specGroups.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenSections((prev) => ({ ...prev, specifications: true }))
+                  setTimeout(() => {
+                    document.getElementById('product-specifications')?.scrollIntoView({ behavior: 'smooth' })
+                  }, 60)
+                }}
+                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#f97316] hover:underline cursor-pointer"
+              >
+                <span>See More Product Details</span>
+                <ChevronDown size={13} />
+              </button>
+            )}
           </div>
 
           {/* Rating & Reviews */}
@@ -929,27 +950,50 @@ export default function ProductDetail() {
                 />
               </button>
               {openSections.specifications && (
-                <div className="p-4 sm:p-5 border-t border-slate-200 bg-white">
-                  <div className="overflow-hidden border border-slate-200 rounded-lg">
-                    <table className="w-full text-xs text-left">
-                      <tbody className="divide-y divide-slate-100">
-                        {p.specifications?.map((s) => (
-                          <tr key={s.id || s.name} className="hover:bg-slate-50">
-                            <td className="p-2.5 sm:p-3 font-semibold text-slate-700 bg-slate-50 w-2/5">{s.name}</td>
-                            <td className="p-2.5 sm:p-3 text-slate-600">{s.value}</td>
+                <div className="p-4 sm:p-5 border-t border-slate-200 bg-white space-y-5">
+                  {specGroups.length > 0 ? (
+                    specGroups.map((group) => (
+                      <div key={group.id || group.title} className="space-y-2">
+                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1.5">
+                          {group.title}
+                        </h3>
+                        <div className="overflow-hidden border border-slate-200 rounded-lg">
+                          <table className="w-full text-xs text-left table-fixed sm:table-auto">
+                            <tbody className="divide-y divide-slate-100">
+                              {group.fields.map((field) => (
+                                <tr key={field.id || field.name} className="hover:bg-slate-50/70">
+                                  <th
+                                    scope="row"
+                                    className="p-2.5 sm:p-3 font-semibold text-slate-700 bg-slate-50 w-2/5 align-top break-words"
+                                  >
+                                    {field.name}
+                                  </th>
+                                  <td className="p-2.5 sm:p-3 text-slate-600 align-top whitespace-pre-line break-words">
+                                    {field.value}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="overflow-hidden border border-slate-200 rounded-lg">
+                      <table className="w-full text-xs text-left">
+                        <tbody className="divide-y divide-slate-100">
+                          <tr className="hover:bg-slate-50">
+                            <td className="p-2.5 sm:p-3 font-semibold text-slate-700 bg-slate-50 w-2/5">Brand</td>
+                            <td className="p-2.5 sm:p-3 text-slate-600">{p.brand || 'INVIHUB'}</td>
                           </tr>
-                        ))}
-                        <tr className="hover:bg-slate-50">
-                          <td className="p-2.5 sm:p-3 font-semibold text-slate-700 bg-slate-50">Brand</td>
-                          <td className="p-2.5 sm:p-3 text-slate-600">{p.brand || 'INVIHUB'}</td>
-                        </tr>
-                        <tr className="hover:bg-slate-50">
-                          <td className="p-2.5 sm:p-3 font-semibold text-slate-700 bg-slate-50">Country of Origin</td>
-                          <td className="p-2.5 sm:p-3 text-slate-600">India</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
+                          <tr className="hover:bg-slate-50">
+                            <td className="p-2.5 sm:p-3 font-semibold text-slate-700 bg-slate-50">Country of Origin</td>
+                            <td className="p-2.5 sm:p-3 text-slate-600">India</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
