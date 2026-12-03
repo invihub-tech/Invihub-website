@@ -250,7 +250,9 @@ export function computeCartTotals(
 export function serializeProduct(p: any) {
   if (!p) return null
   const images = (p.product_images || p.images || []).slice().sort((a: any, b: any) => a.sort_order - b.sort_order)
-  const specs = p.product_specifications || p.specifications || []
+  const specs = (p.product_specifications || p.specifications || [])
+    .slice()
+    .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
   return {
     id: p.id,
     name: p.name,

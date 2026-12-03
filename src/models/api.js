@@ -698,7 +698,7 @@ export const api = {
         if (!error && Array.isArray(data)) {
           items = data.map((p) => {
             const images = (p.product_images || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-            const specs = p.product_specifications || []
+            const specs = (p.product_specifications || []).slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
             return {
               id: p.id,
               name: p.name,
@@ -767,7 +767,11 @@ export const api = {
               trustBadges = (tags || []).filter((t) => typeof t === 'string' && t.startsWith('badge:')).map((t) => t.slice(6))
             }
           } catch { }
-          return { ...data, trustBadges: Array.isArray(trustBadges) ? trustBadges : [] }
+          const specs = (data.product_specifications || [])
+            .slice()
+            .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+            .map((s) => ({ id: s.id, name: s.name, value: s.value }))
+          return { ...data, specifications: specs, trustBadges: Array.isArray(trustBadges) ? trustBadges : [] }
         }
       }
       throw err
