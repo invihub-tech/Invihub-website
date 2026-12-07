@@ -141,12 +141,12 @@ export default function ProductDetail() {
       .finally(() => setReviewsLoading(false))
   }
 
-  const load = () => {
+  const load = (targetSlug = slug) => {
     setData(null)
     setPageStatus(null)
     setActiveImg(0)
     api
-      .product(slug)
+      .product(targetSlug)
       .then((d) => {
         setData(d)
         setPageStatus(null)
@@ -158,7 +158,7 @@ export default function ProductDetail() {
           setSelectedPartColors(init)
         }
         // Load assigned filament variations
-        const targetId = d?.product?.id || slug
+        const targetId = d?.product?.id || targetSlug
         api
           .productFilamentVariations(targetId)
           .then((vars) => {
@@ -175,11 +175,27 @@ export default function ProductDetail() {
           })
           .catch(() => { })
       })
-      .catch((e) => setPageStatus(e.status ?? 500))
+      .catch((e) => {
+        if (e?.status === 404 && targetSlug) {
+          const cleaned = String(targetSlug).split(')')[0].replace(/[\s,.;:]+$/, '')
+          if (cleaned && cleaned !== targetSlug) {
+            navigate(`/shop/product/${cleaned}`, { replace: true })
+            return
+          }
+        }
+        setPageStatus(e.status ?? 500)
+      })
   }
 
   useEffect(() => {
-    load()
+    if (slug && !String(slug).includes('(') && String(slug).includes(')')) {
+      const cleaned = String(slug).split(')')[0].replace(/[\s,.;:]+$/, '')
+      if (cleaned && cleaned !== slug) {
+        navigate(`/shop/product/${cleaned}`, { replace: true })
+        return
+      }
+    }
+    load(slug)
     loadReviews(slug)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [slug])

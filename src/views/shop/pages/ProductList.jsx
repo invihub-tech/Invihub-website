@@ -103,7 +103,7 @@ export default function ProductList({ categoryMode = false }) {
     slug === 'filaments' ||
     query.category?.toLowerCase().includes('filament') ||
     query.q?.toLowerCase().includes('filament') ||
-    query.q?.toLowerCase().includes('pla')
+    /\bpla\b/i.test(query.q || '')
 
   // Filter items in memory if client filters (material, color, price) applied
   const displayedItems = useMemo(() => {

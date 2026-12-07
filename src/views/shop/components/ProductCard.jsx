@@ -21,26 +21,34 @@ export default function ProductCard({ product, onQuickAdd }) {
 
   const wishlisted = isWishlisted(product.id)
   const img = product.images?.[0]?.url || ''
-  
+
   // Calculate discount percentage
   const mrp = product.mrp || product.price || 0
   const price = product.price || 0
   const discountPercent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : product.discount || 0
 
-  // Detect if product is a filament
-  const isFilament =
-    product.name?.toLowerCase().includes('filament') ||
-    product.name?.toLowerCase().includes('pla') ||
-    product.name?.toLowerCase().includes('petg') ||
-    product.name?.toLowerCase().includes('abs') ||
-    product.tags?.some((t) => ['filament', 'pla', 'petg', 'abs', 'tpu'].includes(t.toLowerCase()))
+  // Detect if product is a filament spool (avoid substring false positives like "display" matching "pla")
+  const isFilament = Boolean(
+    product.category?.slug?.toLowerCase().includes('filament') ||
+    product.category?.name?.toLowerCase().includes('filament') ||
+    /\bfilament\b/i.test(product.name || '') ||
+    product.tags?.some((t) => String(t).toLowerCase() === 'filament')
+  )
 
   // Extract specs line
   let specsLine = ''
   if (isFilament) {
     specsLine = `${DEFAULT_FILAMENT_COLORS[activeColor]?.name || 'Standard'} • 1kg • 1.75mm`
   } else if (product.specifications?.length > 0) {
-    specsLine = product.specifications.slice(0, 2).map((s) => `${s.name}: ${s.value}`).join(' • ')
+    specsLine = product.specifications
+      .slice(0, 2)
+      .map((s) => {
+        const cleanName = String(s.name || '').includes('::')
+          ? String(s.name).split('::').slice(1).join('::').trim()
+          : s.name
+        return `${cleanName}: ${s.value}`
+      })
+      .join(' • ')
   } else if (product.shortDescription) {
     specsLine = product.shortDescription
   }
@@ -160,9 +168,8 @@ export default function ProductCard({ product, onQuickAdd }) {
                       setActiveColor(idx)
                     }}
                     title={c.name}
-                    className={`w-3.5 h-3.5 rounded-full transition-transform ${
-                      activeColor === idx ? 'scale-125 ring-2 ring-orange-500' : 'hover:scale-110'
-                    } ${c.border ? 'border border-slate-300' : ''}`}
+                    className={`w-3.5 h-3.5 rounded-full transition-transform ${activeColor === idx ? 'scale-125 ring-2 ring-orange-500' : 'hover:scale-110'
+                      } ${c.border ? 'border border-slate-300' : ''}`}
                     style={{ backgroundColor: c.hex }}
                   />
                 ))}
@@ -204,44 +211,46 @@ export default function ProductCard({ product, onQuickAdd }) {
           )}
         </div>
 
-        {/* Pricing */}
-        <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-lg font-black text-slate-900">{inr(price)}</span>
-          {mrp > price && (
-            <span className="text-xs text-slate-400 line-through font-normal">{inr(mrp)}</span>
-          )}
-          {discountPercent > 0 && (
-            <span className="text-xs font-bold text-green-600">Save {discountPercent}%</span>
-          )}
-        </div>
+        {/* Pricing, Stock & Action Button pinned to card bottom */}
+        <div className="mt-auto pt-3">
+          {/* Pricing */}
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-lg font-black text-slate-900">{inr(price)}</span>
+            {mrp > price && (
+              <span className="text-xs text-slate-400 line-through font-normal">{inr(mrp)}</span>
+            )}
+            {discountPercent > 0 && (
+              <span className="text-xs font-bold text-green-600">Save {discountPercent}%</span>
+            )}
+          </div>
 
-        {/* Stock Status */}
-        <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
-          <Check size={12} strokeWidth={3} />
-          <span>In Stock • Ready to dispatch</span>
-        </div>
+          {/* Stock Status */}
+          <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+            <Check size={12} strokeWidth={3} />
+            <span>In Stock • Ready to dispatch</span>
+          </div>
 
-        {/* Action Button */}
-        <button
-          type="button"
-          disabled={!product.inStock || adding}
-          onClick={handleAddToCart}
-          className={`btn-shop-primary mt-4 w-full text-xs py-2.5 gap-2 font-bold ${
-            justAdded ? '!bg-emerald-600 hover:!bg-emerald-700' : ''
-          }`}
-        >
-          {justAdded ? (
-            <>
-              <Check size={14} />
-              <span>Added to Cart</span>
-            </>
-          ) : (
-            <>
-              <ShoppingCart size={14} />
-              <span>Add to Cart</span>
-            </>
-          )}
-        </button>
+          {/* Action Button */}
+          <button
+            type="button"
+            disabled={!product.inStock || adding}
+            onClick={handleAddToCart}
+            className={`btn-shop-primary mt-3 w-full text-xs py-2.5 gap-2 font-bold ${justAdded ? '!bg-emerald-600 hover:!bg-emerald-700' : ''
+              }`}
+          >
+            {justAdded ? (
+              <>
+                <Check size={14} />
+                <span>Added to Cart</span>
+              </>
+            ) : (
+              <>
+                <ShoppingCart size={14} />
+                <span>Add to Cart</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </article>
   )

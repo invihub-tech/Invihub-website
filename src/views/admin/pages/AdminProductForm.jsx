@@ -319,7 +319,13 @@ export default function AdminProductForm() {
         ...form,
         categoryId: catIds[0],
         categoryIds: catIds,
-        slug: form.slug || form.name.toLowerCase().replace(/\s+/g, '-'),
+        slug:
+          form.slug ||
+          form.name
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9.]+/g, '-')
+            .replace(/^-+|-+$/g, ''),
         features: (form.features || []).filter(Boolean),
         specifications: flattenSpecificationGroups(specGroups),
         trustBadges: Array.isArray(form.trustBadges) ? form.trustBadges : [],
