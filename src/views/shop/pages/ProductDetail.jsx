@@ -28,11 +28,14 @@ import {
   Sparkles,
   Info,
   Disc,
+  Bell,
+  BellRing,
 } from 'lucide-react'
 import { api, inr } from '../../../models/api'
 import { supabase } from '../../../lib/supabase'
 import { parseSpecificationGroups } from '../../../config/productSpecifications'
 import ProductCard from '../components/ProductCard'
+import NotifyMeModal from '../components/NotifyMeModal'
 import { ApiStatusScreen } from '../../ui/ApiStatusScreen'
 import { useWishlist } from '../../../hooks/useWishlist'
 
@@ -81,6 +84,16 @@ export default function ProductDetail() {
   // Product-assigned filament variations from inventory
   const [filamentVariations, setFilamentVariations] = useState([])
   const [selectedVariationId, setSelectedVariationId] = useState(null)
+
+  // Out-of-stock Notify Me modal state
+  const [notifyModalOpen, setNotifyModalOpen] = useState(false)
+  const [notifyTick, setNotifyTick] = useState(0)
+
+  useEffect(() => {
+    const syncNotify = () => setNotifyTick((t) => t + 1)
+    window.addEventListener('invi-stock-notify', syncNotify)
+    return () => window.removeEventListener('invi-stock-notify', syncNotify)
+  }, [])
 
   // Accordion open/close state for detail sections & reviews
   const [openSections, setOpenSections] = useState({
@@ -310,9 +323,15 @@ export default function ProductDetail() {
   const discountPercent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : p.discount || 0
 
   const variationStock = activeVariation ? (activeVariation.filament?.stockSpools ?? 0) : 0
-  const isItemInStock = hasFilamentVariations
-    ? Boolean(activeVariation && activeVariation.isAvailable && variationStock > 0)
-    : p.inStock
+  const isItemInStock = Boolean(
+    p.inStock &&
+    (hasFilamentVariations
+      ? Boolean(activeVariation && activeVariation.isAvailable && variationStock > 0)
+      : true)
+  )
+  const isAlreadyNotified = Boolean(
+    notifyTick >= 0 && api.isStockNotified(p.id, activeVariation?.filamentId || null)
+  )
 
   const isFilament = Boolean(
     p.category?.slug?.toLowerCase().includes('filament') ||
@@ -652,26 +671,25 @@ export default function ProductDetail() {
                 {filamentVariations.map((v) => {
                   const fil = v.filament
                   const inStock = (fil?.stockSpools ?? 0) > 0 && v.isAvailable
-                  const isSelected = selectedVariationId === v.filamentId && inStock
+                  const isSelected = selectedVariationId === v.filamentId
 
                   return (
                     <button
                       key={v.filamentId}
                       type="button"
-                      disabled={!inStock}
                       onClick={() => {
-                        if (inStock) {
-                          setSelectedVariationId(v.filamentId)
-                          setErr('')
-                        }
+                        setSelectedVariationId(v.filamentId)
+                        setErr('')
                       }}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${!inStock
-                        ? 'opacity-40 cursor-not-allowed bg-slate-100/70 border-slate-200 text-slate-400'
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border cursor-pointer ${!inStock
+                        ? isSelected
+                          ? 'bg-red-50 border-red-400 text-red-700 ring-1 ring-red-400'
+                          : 'opacity-65 bg-slate-50 border-dashed border-slate-300 text-slate-500 hover:opacity-90'
                         : isSelected
-                          ? 'bg-orange-50 border-[#f97316] text-[#f97316] ring-1 ring-[#f97316] shadow-2xs font-semibold cursor-pointer'
-                          : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer'
+                          ? 'bg-orange-50 border-[#f97316] text-[#f97316] ring-1 ring-[#f97316] shadow-2xs font-semibold'
+                          : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-50'
                         }`}
-                      title={inStock ? fil?.colorName : `${fil?.colorName} (Out of stock)`}
+                      title={inStock ? fil?.colorName : `${fil?.colorName} (Out of stock - click to request alert)`}
                     >
                       <span
                         className={`w-3.5 h-3.5 rounded-full border shrink-0 relative overflow-hidden ${inStock ? 'border-slate-300 shadow-inner' : 'border-slate-300 opacity-60'
@@ -779,30 +797,32 @@ export default function ProductDetail() {
 
           {/* Stock & Quantity Stepper */}
           <div className="flex items-center gap-6 pt-2">
-            <div>
-              <span className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Quantity</span>
-              <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-inner">
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 transition-colors"
-                  aria-label="Decrease quantity"
-                >
-                  <Minus size={14} />
-                </button>
-                <span className="px-4 py-2 text-xs font-bold text-slate-900 min-w-8 text-center">{qty}</span>
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => q + 1)}
-                  className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 transition-colors"
-                  aria-label="Increase quantity"
-                >
-                  <Plus size={14} />
-                </button>
+            {isItemInStock && (
+              <div>
+                <span className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Quantity</span>
+                <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-inner">
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 transition-colors"
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span className="px-4 py-2 text-xs font-bold text-slate-900 min-w-8 text-center">{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => q + 1)}
+                    className="px-3.5 py-2 text-slate-600 hover:bg-slate-100 transition-colors"
+                    aria-label="Increase quantity"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
-            <div className="pt-4">
+            <div className={isItemInStock ? 'pt-4' : ''}>
               <div
                 className={`flex items-center gap-1.5 text-xs font-bold ${isItemInStock ? 'text-emerald-600' : 'text-red-500'
                   }`}
@@ -816,11 +836,13 @@ export default function ProductDetail() {
                   <>
                     <X size={14} strokeWidth={3} />
                     <span>
-                      {hasFilamentVariations && !hasAnyInStock
-                        ? 'Out of Stock (All colors unavailable)'
-                        : hasFilamentVariations && !activeVariation
-                          ? 'Please select an available color'
-                          : 'Out of Stock'}
+                      {!p.inStock
+                        ? 'Currently Unavailable / Out of Stock'
+                        : hasFilamentVariations && !hasAnyInStock
+                          ? 'Out of Stock (All colors unavailable)'
+                          : hasFilamentVariations && activeVariation
+                            ? `${activeVariation.filament?.colorName || 'Selected color'} is Out of Stock`
+                            : 'Out of Stock'}
                     </span>
                   </>
                 )}
@@ -833,38 +855,67 @@ export default function ProductDetail() {
 
           {err && <div className="text-xs text-red-600 bg-red-50 p-2.5 rounded border border-red-200">{err}</div>}
 
-          {/* Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <button
-              type="button"
-              disabled={!isItemInStock || adding}
-              onClick={handleAddToCart}
-              className={`btn-shop-outline py-3.5 text-xs font-bold gap-2 ${added ? '!border-emerald-500 !text-emerald-600 !bg-emerald-50' : ''
-                }`}
-            >
-              {added ? (
-                <>
-                  <Check size={16} />
-                  <span>Added to Cart!</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingCart size={16} />
-                  <span>Add to Cart</span>
-                </>
-              )}
-            </button>
+          {/* Action Buttons: Purchase when in stock; Notify Me when out of stock / unavailable */}
+          {isItemInStock ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <button
+                type="button"
+                disabled={adding}
+                onClick={handleAddToCart}
+                className={`btn-shop-outline py-3.5 text-xs font-bold gap-2 ${added ? '!border-emerald-500 !text-emerald-600 !bg-emerald-50' : ''
+                  }`}
+              >
+                {added ? (
+                  <>
+                    <Check size={16} />
+                    <span>Added to Cart!</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart size={16} />
+                    <span>Add to Cart</span>
+                  </>
+                )}
+              </button>
 
-            <button
-              type="button"
-              disabled={!isItemInStock}
-              onClick={handleBuyNow}
-              className="btn-shop-primary py-3.5 text-xs font-bold gap-2 shadow-lg shadow-orange-950/20"
-            >
-              <Zap size={16} />
-              <span>Buy Now</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="btn-shop-primary py-3.5 text-xs font-bold gap-2 shadow-lg shadow-orange-950/20"
+              >
+                <Zap size={16} />
+                <span>Buy Now</span>
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+              <div className="text-xs text-slate-700 leading-relaxed">
+                <strong className="text-slate-900 block">This item is currently out of stock.</strong>
+                Leave your email and we will notify you immediately when it becomes available again.
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifyModalOpen(true)}
+                className={`w-full py-3.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm ${
+                  isAlreadyNotified
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'bg-slate-900 hover:bg-[#f97316] text-white'
+                }`}
+              >
+                {isAlreadyNotified ? (
+                  <>
+                    <BellRing size={16} />
+                    <span>Notification Requested — Update Email</span>
+                  </>
+                ) : (
+                  <>
+                    <Bell size={16} />
+                    <span>Notify Me When Available</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
 
           {/* Customization CTA */}
           {p.allowCustomization && (
@@ -1538,6 +1589,15 @@ export default function ProductDetail() {
           </div>
         </div>
       )}
+
+      <NotifyMeModal
+        isOpen={notifyModalOpen}
+        onClose={() => setNotifyModalOpen(false)}
+        product={p}
+        filamentId={activeVariation?.filamentId || null}
+        variationLabel={activeVariation?.filament?.colorName || ''}
+        onSubscribed={() => setNotifyTick((t) => t + 1)}
+      />
     </main>
   )
 }

@@ -85,8 +85,8 @@ export default function AdminCoupons() {
 
   useEffect(() => {
     Promise.all([
-      api.adminProducts().then(setProducts).catch(() => {}),
-      api.adminCategories().then(setCategories).catch(() => {}),
+      api.adminProducts().then(setProducts).catch(() => { }),
+      api.adminCategories().then(setCategories).catch(() => { }),
     ])
   }, [])
 
@@ -253,11 +253,10 @@ export default function AdminCoupons() {
 
       {feedback && (
         <div
-          className={`p-3.5 rounded-lg text-xs flex items-center justify-between gap-2 ${
-            feedback.type === 'success'
+          className={`p-3.5 rounded-lg text-xs flex items-center justify-between gap-2 ${feedback.type === 'success'
               ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
               : 'bg-red-500/10 border border-red-500/30 text-red-400'
-          }`}
+            }`}
         >
           <div className="flex items-center gap-2">
             {feedback.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
@@ -411,10 +410,10 @@ export default function AdminCoupons() {
                             {c.appliesTo === 'ALL'
                               ? 'All Products'
                               : c.appliesTo === 'PRODUCTS'
-                              ? `${c.productIds?.length || 0} Products`
-                              : c.appliesTo === 'CATEGORIES'
-                              ? `${c.categoryIds?.length || 0} Categories`
-                              : `Combined (${c.evaluationMode})`}
+                                ? `${c.productIds?.length || 0} Products`
+                                : c.appliesTo === 'CATEGORIES'
+                                  ? `${c.categoryIds?.length || 0} Categories`
+                                  : `Combined (${c.evaluationMode})`}
                           </span>
                         </span>
                       </td>
@@ -448,11 +447,10 @@ export default function AdminCoupons() {
                             type="button"
                             onClick={() => handleToggleStatus(c)}
                             disabled={actionLoading === c.id}
-                            className={`p-1.5 rounded hover:bg-white/10 transition-colors ${
-                              c.status === 'DISABLED'
+                            className={`p-1.5 rounded hover:bg-white/10 transition-colors ${c.status === 'DISABLED'
                                 ? 'text-emerald-400 hover:text-emerald-300'
                                 : 'text-amber-400 hover:text-amber-300'
-                            }`}
+                              }`}
                             title={c.status === 'DISABLED' ? 'Enable coupon' : 'Disable coupon'}
                           >
                             {c.status === 'DISABLED' ? <CheckCircle2 size={15} /> : <XCircle size={15} />}

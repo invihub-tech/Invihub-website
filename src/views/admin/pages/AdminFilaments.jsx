@@ -502,8 +502,9 @@ export default function AdminFilaments() {
                   </label>
                   <input
                     id="filament-form-name"
-                    name="name"
+                    name="filamentTitle"
                     type="text"
+                    autoComplete="off"
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}

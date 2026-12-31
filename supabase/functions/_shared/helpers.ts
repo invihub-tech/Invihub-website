@@ -441,6 +441,33 @@ export async function sendMockEmail(event: string, payload: Record<string, unkno
     try {
       const toEmail = String(payload.to || '')
       const orderNumber = String(payload.orderNumber || payload.requestNumber || '')
+      const isBackInStock = event === 'stock_back_in_stock'
+      const productName = String(payload.productName || 'Product')
+      const productSlug = String(payload.productSlug || '')
+      const subject = isBackInStock
+        ? `Back in Stock: ${productName}`
+        : event === 'order_confirmation'
+          ? `Order Confirmation - ${orderNumber}`
+          : `INVIHUB Notification - ${orderNumber}`
+      const html = isBackInStock
+        ? `
+          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
+            <h2 style="color: #ea580c;">Good News — Back in Stock!</h2>
+            <p>Hello,</p>
+            <p><strong>${productName}</strong> is now back in stock on INVIHUB.</p>
+            <p><a href="https://invihub.com/shop/product/${encodeURIComponent(productSlug)}" style="display:inline-block;padding:10px 18px;background:#f97316;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">View Product</a></p>
+            <p style="margin-top: 24px; font-size: 12px; color: #64748b;">INVIHUB — Interact, Innovate, Inspire</p>
+          </div>
+        `
+        : `
+          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
+            <h2 style="color: #ea580c;">INVIHUB Order Update</h2>
+            <p>Hello,</p>
+            <p>Thank you for your order. We have received confirmation for your reference: <strong>${orderNumber}</strong>.</p>
+            <p>You can track the progress of your order or custom print request anytime directly in your INVIHUB account or order tracking page.</p>
+            <p style="margin-top: 24px; font-size: 12px; color: #64748b;">INVIHUB — Interact, Innovate, Inspire</p>
+          </div>
+        `
       if (toEmail) {
         const fromEmail = Deno.env.get('EMAIL_FROM') || 'INVIHUB <orders@invihub.com>'
         const res = await fetch('https://api.resend.com/emails', {
@@ -453,19 +480,8 @@ export async function sendMockEmail(event: string, payload: Record<string, unkno
             from: fromEmail,
             to: [toEmail],
             reply_to: ['invihub@gmail.com'],
-            subject:
-              event === 'order_confirmation'
-                ? `Order Confirmation - ${orderNumber}`
-                : `INVIHUB Notification - ${orderNumber}`,
-            html: `
-              <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
-                <h2 style="color: #ea580c;">INVIHUB Order Update</h2>
-                <p>Hello,</p>
-                <p>Thank you for your order. We have received confirmation for your reference: <strong>${orderNumber}</strong>.</p>
-                <p>You can track the progress of your order or custom print request anytime directly in your INVIHUB account or order tracking page.</p>
-                <p style="margin-top: 24px; font-size: 12px; color: #64748b;">INVIHUB — Interact, Innovate, Inspire</p>
-              </div>
-            `,
+            subject,
+            html,
           }),
         })
         if (res.ok) {

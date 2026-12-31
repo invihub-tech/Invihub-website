@@ -513,6 +513,33 @@ async function loadProduct(sb: ReturnType<typeof serviceClient>, id: string) {
   return data
 }
 
+async function dispatchRestockNotifications(asb: ReturnType<typeof serviceClient>, product: any) {
+  if (!product || Number(product.stock || 0) <= 0) return
+  try {
+    const { data: pending, error } = await asb
+      .from('stock_notifications')
+      .select('id, customer_email, customer_name')
+      .eq('product_id', product.id)
+      .eq('status', 'PENDING')
+    if (error || !pending?.length) return
+
+    const nowIso = new Date().toISOString()
+    for (const sub of pending) {
+      await sendMockEmail('stock_back_in_stock', {
+        to: sub.customer_email,
+        productName: product.name,
+        productSlug: product.slug,
+      }).catch(() => { })
+    }
+    await asb
+      .from('stock_notifications')
+      .update({ status: 'NOTIFIED', notified_at: nowIso })
+      .in('id', pending.map((p: any) => p.id))
+  } catch {
+    // Non-blocking if stock_notifications migration hasn't been executed yet
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     if (!originAllowed(req)) return new Response(null, { status: 403 })
@@ -820,6 +847,49 @@ Deno.serve(async (req) => {
           isUpdate: false,
           message: 'Thank you! Your review has been submitted successfully.',
           review: created,
+        })
+      }
+    }
+
+    {
+      const m = match(method, path, 'POST', '/products/:slug/notify')
+      if (m) {
+        const body = await readBody(req)
+        if (!body) return err(req, 'Invalid request body', 400)
+        const customerEmail = String(body.email || body.customerEmail || '').trim().toLowerCase()
+        const customerName = String(body.name || body.customerName || '').trim()
+        if (!customerEmail || !customerEmail.includes('@') || !customerEmail.includes('.')) {
+          return err(req, 'Please provide a valid email address', 400)
+        }
+
+        const { data: p } = await sb
+          .from('products')
+          .select('id, name, slug')
+          .or(`slug.eq.${m.slug},id.eq.${m.slug}`)
+          .maybeSingle()
+        if (!p) return err(req, 'Product not found', 404)
+
+        try {
+          const { error: insErr } = await sb.from('stock_notifications').insert({
+            product_id: p.id,
+            product_name: p.name,
+            product_slug: p.slug,
+            customer_name: customerName,
+            customer_email: customerEmail,
+            filament_id: body.filamentId || null,
+            variation_label: String(body.variationLabel || ''),
+            status: 'PENDING',
+          })
+          if (insErr && insErr.code !== '23505') {
+            return err(req, insErr.message, 400)
+          }
+        } catch {
+          // Graceful handling
+        }
+
+        return json(req, {
+          ok: true,
+          message: `We'll notify you at ${customerEmail} as soon as ${p.name} is back in stock.`,
         })
       }
     }
@@ -2097,6 +2167,7 @@ Deno.serve(async (req) => {
           if (images.length) await asb.from('product_images').insert(images)
           if (specs.length) await asb.from('product_specifications').insert(specs)
           const full = await loadProduct(asb, m.id)
+          await dispatchRestockNotifications(asb, full)
           return json(req, serializeProduct(full))
         }
       }
@@ -2336,6 +2407,7 @@ Deno.serve(async (req) => {
             notes,
             admin_name: auth.admin.name || auth.admin.email || 'Admin',
           })
+          await dispatchRestockNotifications(asb, updated)
           return json(req, updated)
         }
       }

@@ -326,12 +326,14 @@ export default function AdminShippingSettings() {
 
           {/* Free Shipping Min Cart (₹) */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-white/70">
+            <label htmlFor="shipping-free-min-cart" className="block text-xs font-medium text-white/70">
               Free Shipping Threshold (₹)
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 text-xs">₹</span>
               <input
+                id="shipping-free-min-cart"
+                name="freeShippingMinCart"
                 type="number"
                 min="0"
                 step="1"
@@ -347,11 +349,13 @@ export default function AdminShippingSettings() {
 
           {/* Packaging Buffer Weight (grams) */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-white/70">
+            <label htmlFor="shipping-packaging-buffer" className="block text-xs font-medium text-white/70">
               Packaging Buffer Weight (g)
             </label>
             <div className="relative">
               <input
+                id="shipping-packaging-buffer"
+                name="packagingBufferGrams"
                 type="number"
                 min="0"
                 step="5"
@@ -367,12 +371,15 @@ export default function AdminShippingSettings() {
 
           {/* Warehouse Origin PIN Prefix */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-white/70">
+            <label htmlFor="shipping-warehouse-pin" className="block text-xs font-medium text-white/70">
               Origin Warehouse PIN Prefix
             </label>
             <div className="relative">
               <input
+                id="shipping-warehouse-pin"
+                name="warehousePinPrefix"
                 type="text"
+                autoComplete="off"
                 maxLength={4}
                 className="field-input text-xs font-mono font-bold tracking-wider"
                 value={globalSettings.warehousePinPrefix}
@@ -439,9 +446,12 @@ export default function AdminShippingSettings() {
                     <div className="relative w-28">
                       <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40">₹</span>
                       <input
+                        id={`zone-base-${rc.id}`}
+                        name={`base500gPrice_${rc.zoneCode}`}
                         type="number"
                         min="0"
                         step="0.5"
+                        aria-label={`${rc.zoneName} base 500g rate`}
                         className="field-input !py-1.5 pl-6 text-xs font-semibold text-right"
                         value={rc.base500gPrice}
                         onChange={(e) => updateRateCard(rc.id, 'base500gPrice', Number(e.target.value))}
@@ -454,9 +464,12 @@ export default function AdminShippingSettings() {
                     <div className="relative w-28">
                       <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40">₹</span>
                       <input
+                        id={`zone-addl-${rc.id}`}
+                        name={`additional500gPrice_${rc.zoneCode}`}
                         type="number"
                         min="0"
                         step="0.5"
+                        aria-label={`${rc.zoneName} additional 500g rate`}
                         className="field-input !py-1.5 pl-6 text-xs font-semibold text-right"
                         value={rc.additional500gPrice}
                         onChange={(e) => updateRateCard(rc.id, 'additional500gPrice', Number(e.target.value))}
@@ -468,8 +481,12 @@ export default function AdminShippingSettings() {
                   <td className="py-3.5 px-4">
                     <div className="relative w-24">
                       <input
+                        id={`zone-gst-${rc.id}`}
+                        name={`gstPercentage_${rc.zoneCode}`}
                         type="text"
                         inputMode="numeric"
+                        autoComplete="off"
+                        aria-label={`${rc.zoneName} GST rate`}
                         className="field-input !py-1.5 pr-6 text-xs font-semibold text-right"
                         value={rc.gstPercentage ?? ''}
                         onChange={(e) => {
@@ -484,7 +501,11 @@ export default function AdminShippingSettings() {
                   {/* Estimated Days */}
                   <td className="py-3.5 px-4">
                     <input
+                      id={`zone-days-${rc.id}`}
+                      name={`estimatedDays_${rc.zoneCode}`}
                       type="text"
+                      autoComplete="off"
+                      aria-label={`${rc.zoneName} estimated delivery timeline`}
                       className="field-input !py-1.5 text-xs w-36"
                       value={rc.estimatedDays}
                       onChange={(e) => updateRateCard(rc.id, 'estimatedDays', e.target.value)}
@@ -552,13 +573,16 @@ export default function AdminShippingSettings() {
 
             {/* Customer PIN Code */}
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-white/70">
+              <label htmlFor="sim-pin" className="block text-xs font-medium text-white/70">
                 Customer Destination PIN Code
               </label>
               <div className="relative">
                 <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
                 <input
+                  id="sim-pin"
+                  name="simPin"
                   type="text"
+                  autoComplete="off"
                   maxLength={6}
                   className="field-input pl-8 font-mono text-xs font-semibold tracking-wider"
                   value={simPin}
@@ -573,12 +597,14 @@ export default function AdminShippingSettings() {
 
             {/* Cart Subtotal */}
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-white/70">
+              <label htmlFor="sim-cart-subtotal" className="block text-xs font-medium text-white/70">
                 Cart Items Subtotal (₹)
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 text-xs">₹</span>
                 <input
+                  id="sim-cart-subtotal"
+                  name="simCartSubtotal"
                   type="number"
                   min="0"
                   step="10"
@@ -595,12 +621,14 @@ export default function AdminShippingSettings() {
 
             {/* Actual Dead Weight */}
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-white/70">
+              <label htmlFor="sim-weight-grams" className="block text-xs font-medium text-white/70">
                 Item Dead Weight (g)
               </label>
               <div className="relative">
                 <Box size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
                 <input
+                  id="sim-weight-grams"
+                  name="simWeightGrams"
                   type="number"
                   min="1"
                   step="50"
@@ -618,14 +646,17 @@ export default function AdminShippingSettings() {
 
             {/* Package Dimensions (Volumetric) */}
             <div className="space-y-1 pt-1">
-              <label className="block text-xs font-medium text-white/70">
+              <label htmlFor="sim-length" className="block text-xs font-medium text-white/70">
                 Package Dimensions: L × W × H (cm)
               </label>
               <div className="grid grid-cols-3 gap-2">
                 <div className="relative">
                   <input
+                    id="sim-length"
+                    name="simLength"
                     type="number"
                     min="1"
+                    aria-label="Package length in cm"
                     className="field-input text-xs text-center pr-6"
                     value={simLength}
                     onChange={(e) => setSimLength(Number(e.target.value))}
@@ -635,8 +666,11 @@ export default function AdminShippingSettings() {
                 </div>
                 <div className="relative">
                   <input
+                    id="sim-width"
+                    name="simWidth"
                     type="number"
                     min="1"
+                    aria-label="Package width in cm"
                     className="field-input text-xs text-center pr-6"
                     value={simWidth}
                     onChange={(e) => setSimWidth(Number(e.target.value))}
@@ -646,8 +680,11 @@ export default function AdminShippingSettings() {
                 </div>
                 <div className="relative">
                   <input
+                    id="sim-height"
+                    name="simHeight"
                     type="number"
                     min="1"
+                    aria-label="Package height in cm"
                     className="field-input text-xs text-center pr-6"
                     value={simHeight}
                     onChange={(e) => setSimHeight(Number(e.target.value))}

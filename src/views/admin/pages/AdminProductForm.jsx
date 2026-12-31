@@ -353,23 +353,28 @@ export default function AdminProductForm() {
   }
 
   return (
-    <form onSubmit={save} className="space-y-6">
+    <form onSubmit={save} autoComplete="off" className="space-y-6">
       <h1 className="font-serif text-4xl">{id ? 'Edit Product' : 'Add Product'}</h1>
       <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
         <div className="space-y-4">
-          {['name', 'sku', 'shortDescription'].map((k) => (
-            <label key={k} htmlFor={`product-${k}`} className="block text-xs uppercase text-white/40">
-              {k === 'name' ? 'Product Name' : k === 'sku' ? 'SKU' : 'Short Description'}
-              <input
-                id={`product-${k}`}
-                name={k}
-                className="field-input mt-2"
-                value={form[k] || ''}
-                onChange={(e) => set(k, e.target.value)}
-                required
-              />
-            </label>
-          ))}
+          {['name', 'sku', 'shortDescription'].map((k) => {
+            const domKey = k === 'name' ? 'title' : k
+            const domName = k === 'name' ? 'productTitle' : k
+            return (
+              <label key={k} htmlFor={`product-${domKey}`} className="block text-xs uppercase text-white/40">
+                {k === 'name' ? 'Product Name' : k === 'sku' ? 'SKU' : 'Short Description'}
+                <input
+                  id={`product-${domKey}`}
+                  name={domName}
+                  autoComplete="off"
+                  className="field-input mt-2"
+                  value={form[k] || ''}
+                  onChange={(e) => set(k, e.target.value)}
+                  required
+                />
+              </label>
+            )
+          })}
           <div className="space-y-1.5" ref={catDropdownRef}>
             <div className="flex items-center justify-between">
               <span className="block text-xs uppercase text-white/40">
@@ -942,6 +947,7 @@ export default function AdminProductForm() {
                                 id={`spec-field-name-${group.id}-${fi}`}
                                 name={`specFieldName_${gi}_${fi}`}
                                 type="text"
+                                autoComplete="off"
                                 value={field.name}
                                 onChange={(e) => updateSpecField(gi, fi, 'name', e.target.value)}
                                 placeholder="Field Name"
@@ -994,6 +1000,7 @@ export default function AdminProductForm() {
                                 id={`spec-field-value-${group.id}-${fi}`}
                                 name={`specFieldValue_${gi}_${fi}`}
                                 type="text"
+                                autoComplete="off"
                                 value={field.value}
                                 onChange={(e) => updateSpecField(gi, fi, 'value', e.target.value)}
                                 placeholder={`Enter ${field.name || 'value'} (optional)`}

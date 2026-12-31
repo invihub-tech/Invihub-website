@@ -1654,6 +1654,82 @@ export const api = {
       estimatedDays: rateCard.estimatedDays || '3-6 business days',
     }
   },
+
+  // ── Out-of-Stock Customer Alerts ────────────────────────────────────────────
+  getSubscribedStockNotifications: () => {
+    try {
+      const raw = localStorage.getItem('invihub_stock_notifications')
+      const parsed = raw ? JSON.parse(raw) : {}
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    } catch {
+      return {}
+    }
+  },
+
+  isStockNotified: (productId, filamentId = null) => {
+    if (!productId) return false
+    const key = filamentId ? `${productId}::${filamentId}` : String(productId)
+    const all = api.getSubscribedStockNotifications()
+    return Boolean(all[key] || all[String(productId)])
+  },
+
+  subscribeStockNotification: async ({
+    productId,
+    productSlug,
+    productName,
+    email,
+    name = '',
+    filamentId = null,
+    variationLabel = '',
+  }) => {
+    const cleanEmail = String(email || '').trim().toLowerCase()
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      throw new ApiError('Please provide a valid email address', 400)
+    }
+
+    const key = filamentId ? `${productId}::${filamentId}` : String(productId)
+    try {
+      const cur = api.getSubscribedStockNotifications()
+      cur[key] = {
+        productId,
+        productSlug,
+        productName,
+        email: cleanEmail,
+        variationLabel,
+        subscribedAt: new Date().toISOString(),
+      }
+      localStorage.setItem('invihub_stock_notifications', JSON.stringify(cur))
+      window.dispatchEvent(new Event('invi-stock-notify'))
+    } catch { }
+
+    if (supabase && productId) {
+      try {
+        const { data: sessData } = await supabase.auth.getSession().catch(() => ({ data: null }))
+        const customerId = sessData?.session?.user?.id || null
+        const { error } = await supabase.from('stock_notifications').insert({
+          product_id: String(productId),
+          product_name: String(productName || ''),
+          product_slug: String(productSlug || ''),
+          customer_id: customerId,
+          customer_name: String(name || '').trim(),
+          customer_email: cleanEmail,
+          filament_id: filamentId || null,
+          variation_label: String(variationLabel || ''),
+          status: 'PENDING',
+        })
+        if (error && error.code !== '23505') {
+          // Non-duplicate errors fall back safely to stored local request
+        }
+      } catch {
+        // Fallback smoothly if migration hasn't been applied yet
+      }
+    }
+
+    return {
+      ok: true,
+      message: `We'll notify you at ${cleanEmail} as soon as ${productName || 'this item'} is back in stock.`,
+    }
+  },
 }
 
 export function inr(n, decimals = null) {

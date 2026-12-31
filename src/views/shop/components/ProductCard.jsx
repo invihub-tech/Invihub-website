@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, ShoppingCart, Check, Star, Thermometer } from 'lucide-react'
+import { Heart, ShoppingCart, Check, Star, Thermometer, Bell, BellRing, X } from 'lucide-react'
 import { api, inr } from '../../../models/api'
 import { useWishlist } from '../../../hooks/useWishlist'
+import NotifyMeModal from './NotifyMeModal'
 
 const DEFAULT_FILAMENT_COLORS = [
   { name: 'Black', hex: '#111827' },
@@ -18,6 +19,14 @@ export default function ProductCard({ product, onQuickAdd }) {
   const [adding, setAdding] = useState(false)
   const [justAdded, setJustAdded] = useState(false)
   const [activeColor, setActiveColor] = useState(0)
+  const [notifyOpen, setNotifyOpen] = useState(false)
+  const [notified, setNotified] = useState(() => api.isStockNotified(product.id))
+
+  useEffect(() => {
+    const syncNotify = () => setNotified(api.isStockNotified(product.id))
+    window.addEventListener('invi-stock-notify', syncNotify)
+    return () => window.removeEventListener('invi-stock-notify', syncNotify)
+  }, [product.id])
 
   const wishlisted = isWishlisted(product.id)
   const img = product.images?.[0]?.url || ''
@@ -225,33 +234,75 @@ export default function ProductCard({ product, onQuickAdd }) {
           </div>
 
           {/* Stock Status */}
-          <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
-            <Check size={12} strokeWidth={3} />
-            <span>In Stock • Ready to dispatch</span>
-          </div>
+          {product.inStock ? (
+            <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+              <Check size={12} strokeWidth={3} />
+              <span>In Stock • Ready to dispatch</span>
+            </div>
+          ) : (
+            <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-red-500">
+              <X size={12} strokeWidth={3} />
+              <span>Out of Stock • Currently unavailable</span>
+            </div>
+          )}
 
           {/* Action Button */}
-          <button
-            type="button"
-            disabled={!product.inStock || adding}
-            onClick={handleAddToCart}
-            className={`btn-shop-primary mt-3 w-full text-xs py-2.5 gap-2 font-bold ${justAdded ? '!bg-emerald-600 hover:!bg-emerald-700' : ''
+          {product.inStock ? (
+            <button
+              type="button"
+              disabled={adding}
+              onClick={handleAddToCart}
+              className={`btn-shop-primary mt-3 w-full text-xs py-2.5 gap-2 font-bold ${justAdded ? '!bg-emerald-600 hover:!bg-emerald-700' : ''
+                }`}
+            >
+              {justAdded ? (
+                <>
+                  <Check size={14} />
+                  <span>Added to Cart</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingCart size={14} />
+                  <span>Add to Cart</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setNotifyOpen(true)
+              }}
+              className={`mt-3 w-full rounded-lg text-xs py-2.5 px-3 inline-flex items-center justify-center gap-2 font-bold transition-colors cursor-pointer ${
+                notified
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-slate-900 hover:bg-[#f97316] text-white'
               }`}
-          >
-            {justAdded ? (
-              <>
-                <Check size={14} />
-                <span>Added to Cart</span>
-              </>
-            ) : (
-              <>
-                <ShoppingCart size={14} />
-                <span>Add to Cart</span>
-              </>
-            )}
-          </button>
+            >
+              {notified ? (
+                <>
+                  <BellRing size={14} />
+                  <span>Notification Set</span>
+                </>
+              ) : (
+                <>
+                  <Bell size={14} />
+                  <span>Notify Me</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
+
+      <NotifyMeModal
+        isOpen={notifyOpen}
+        onClose={() => setNotifyOpen(false)}
+        product={product}
+        onSubscribed={() => setNotified(true)}
+      />
     </article>
   )
 }

@@ -17,13 +17,14 @@ export default function AdminInventory() {
   }, [q, filter])
 
   const openAdjust = (row, restock = false) => {
-    setModal(row)
-    setAdj({ sign: restock || row.status === 'Out' ? 1 : 1, qty: 10, reason: restock ? 'Restock' : 'New manufacturing batch', notes: '' })
+    setModal({ ...row, isRestock: Boolean(restock) })
+    setAdj({ sign: 1, qty: 10, reason: restock ? 'Restock' : 'New manufacturing batch', notes: '' })
   }
 
   const submit = async (e) => {
     e.preventDefault()
-    const delta = Math.abs(Number(adj.qty) || 0) * (Number(adj.sign) || 1)
+    const effectiveSign = modal?.isRestock ? 1 : (Number(adj.sign) || 1)
+    const delta = Math.abs(Number(adj.qty) || 0) * effectiveSign
     await api.adminAdjustStock(modal.id, delta, adj.reason, adj.notes)
     setModal(null)
     load()
@@ -50,8 +51,8 @@ export default function AdminInventory() {
         ))}
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className="field-input h-10 max-w-xs" />
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} className="field-input h-10 w-auto bg-black">
+        <input id="inventory-search" name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className="field-input h-10 max-w-xs" />
+        <select id="inventory-filter" name="filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="field-input h-10 w-auto bg-black">
           <option value="all">All</option>
           <option value="healthy">Healthy</option>
           <option value="low">Low</option>
@@ -145,26 +146,54 @@ export default function AdminInventory() {
       {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-md border border-white/10 bg-[#111] p-6">
-            <h2 className="font-serif text-2xl">Adjust inventory</h2>
+            <h2 className="font-serif text-2xl">{modal.isRestock ? 'Restock inventory' : 'Adjust inventory'}</h2>
             <p className="text-white/50">Current stock: {modal.stock}</p>
-            <label className="block text-xs uppercase text-white/40">
-              Adjustment
-              <select className="field-input mt-2 bg-black" value={adj.sign} onChange={(e) => setAdj((a) => ({ ...a, sign: Number(e.target.value) }))}>
-                <option value={1}>+</option>
-                <option value={-1}>-</option>
-              </select>
-            </label>
-            <label className="block text-xs uppercase text-white/40">
+            {!modal.isRestock && (
+              <label htmlFor="inventory-adjustment-sign" className="block text-xs uppercase text-white/40">
+                Adjustment
+                <select
+                  id="inventory-adjustment-sign"
+                  name="sign"
+                  className="field-input mt-2 bg-black"
+                  value={adj.sign}
+                  onChange={(e) => setAdj((a) => ({ ...a, sign: Number(e.target.value) }))}
+                >
+                  <option value={1}>+</option>
+                  <option value={-1}>-</option>
+                </select>
+              </label>
+            )}
+            <label htmlFor="inventory-adjustment-qty" className="block text-xs uppercase text-white/40">
               Quantity
-              <input type="number" min="1" className="field-input mt-2" value={adj.qty} onChange={(e) => setAdj((a) => ({ ...a, qty: e.target.value }))} />
+              <input
+                id="inventory-adjustment-qty"
+                name="qty"
+                type="number"
+                min="1"
+                className="field-input mt-2"
+                value={adj.qty}
+                onChange={(e) => setAdj((a) => ({ ...a, qty: e.target.value }))}
+              />
             </label>
-            <label className="block text-xs uppercase text-white/40">
+            <label htmlFor="inventory-adjustment-reason" className="block text-xs uppercase text-white/40">
               Reason
-              <input className="field-input mt-2" value={adj.reason} onChange={(e) => setAdj((a) => ({ ...a, reason: e.target.value }))} />
+              <input
+                id="inventory-adjustment-reason"
+                name="reason"
+                className="field-input mt-2"
+                value={adj.reason}
+                onChange={(e) => setAdj((a) => ({ ...a, reason: e.target.value }))}
+              />
             </label>
-            <label className="block text-xs uppercase text-white/40">
+            <label htmlFor="inventory-adjustment-notes" className="block text-xs uppercase text-white/40">
               Notes
-              <textarea className="field-input mt-2 h-20 py-3" value={adj.notes} onChange={(e) => setAdj((a) => ({ ...a, notes: e.target.value }))} />
+              <textarea
+                id="inventory-adjustment-notes"
+                name="notes"
+                className="field-input mt-2 h-20 py-3"
+                value={adj.notes}
+                onChange={(e) => setAdj((a) => ({ ...a, notes: e.target.value }))}
+              />
             </label>
             <div className="flex gap-2">
               <button className="btn-gold w-auto" type="submit">
